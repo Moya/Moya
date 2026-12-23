@@ -93,7 +93,7 @@ private extension NetworkLoggerPlugin {
         }
 
         if (isFromError && configuration.logOptions.contains(.errorResponseBody))
-            || configuration.logOptions.contains(.successResponseBody) {
+            || (!isFromError && configuration.logOptions.contains(.successResponseBody)) {
 
             let stringOutput = configuration.formatter.responseData(response.data)
             output.append(configuration.formatter.entry("Response Body", stringOutput, target))

@@ -147,6 +147,105 @@ final class NetworkLoggerPluginSpec: QuickSpec {
             expect(log).to(contain("{ URL: https://api.github.com/zen }"))
             expect(log).to(contain("Response Body: formatted response body"))
         }
+
+        it("does not output error response body when only successResponseBody is enabled") {
+            guard let targetURL = URL(string: url(GitHub.zen)),
+                  let httpResponse = HTTPURLResponse(url: targetURL, statusCode: 500, httpVersion: nil, headerFields: nil) else {
+                fail("Failed to create HTTPURLResponse")
+                return
+            }
+            let response = Response(statusCode: 500, data: Data("Internal error".utf8), response: httpResponse)
+            let validationResponseError = AFError.responseValidationFailed(reason: .unacceptableStatusCode(code: 500))
+            let result: Result<Moya.Response, MoyaError> = .failure(.underlying(validationResponseError, response))
+
+            let pluginWithSuccessBodyOnly: NetworkLoggerPlugin = {
+                let plugin = NetworkLoggerPlugin()
+                plugin.configuration.output = customLoggerOutput
+                plugin.configuration.logOptions = [.successResponseBody]
+                return plugin
+            }()
+
+            pluginWithSuccessBodyOnly.didReceive(result, target: GitHub.zen)
+
+            expect(log).to(contain("Response:"))
+            expect(log).toNot(contain("Response Body:"))
+            expect(log).toNot(contain("Internal error"))
+        }
+
+        it("outputs success response body when only successResponseBody is enabled") {
+            guard let targetURL = URL(string: url(GitHub.zen)),
+                  let httpResponse = HTTPURLResponse(url: targetURL, statusCode: 200, httpVersion: nil, headerFields: nil) else {
+                fail("Failed to create HTTPURLResponse")
+                return
+            }
+            let response = Response(statusCode: 200, data: Data("cool body".utf8), response: httpResponse)
+            let pluginWithSuccessBodyOnly: NetworkLoggerPlugin = {
+                let plugin = NetworkLoggerPlugin()
+                plugin.configuration.output = customLoggerOutput
+                plugin.configuration.logOptions = [.successResponseBody]
+                return plugin
+            }()
+
+            pluginWithSuccessBodyOnly.didReceive(.success(response), target: GitHub.zen)
+
+            expect(log).to(contain("Response:"))
+            expect(log).to(contain("Response Body: cool body"))
+        }
+
+        it("does not output error response body when errorResponseBody is removed from verbose") {
+            guard let targetURL = URL(string: url(GitHub.zen)),
+                  let httpResponse = HTTPURLResponse(url: targetURL, statusCode: 500, httpVersion: nil, headerFields: nil) else {
+                fail("Failed to create HTTPURLResponse")
+                return
+            }
+            let response = Response(statusCode: 500, data: Data("Sensitive error payload".utf8), response: httpResponse)
+            let validationResponseError = AFError.responseValidationFailed(reason: .unacceptableStatusCode(code: 500))
+            let result: Result<Moya.Response, MoyaError> = .failure(.underlying(validationResponseError, response))
+
+            var options: NetworkLoggerPlugin.Configuration.LogOptions = .verbose
+            options.remove(.errorResponseBody)
+            let pluginWithoutErrorBody: NetworkLoggerPlugin = {
+                let plugin = NetworkLoggerPlugin()
+                plugin.configuration.output = customLoggerOutput
+                plugin.configuration.logOptions = options
+                return plugin
+            }()
+
+            pluginWithoutErrorBody.didReceive(result, target: GitHub.zen)
+
+            expect(log).to(contain("Response:"))
+            expect(log).toNot(contain("Response Body:"))
+            expect(log).toNot(contain("Sensitive error payload"))
+        }
+
+        it("outputs only error response body when only errorResponseBody is enabled") {
+            guard let targetURL = URL(string: url(GitHub.zen)),
+                  let successHTTPResponse = HTTPURLResponse(url: targetURL, statusCode: 200, httpVersion: nil, headerFields: nil),
+                  let errorHTTPResponse = HTTPURLResponse(url: targetURL, statusCode: 500, httpVersion: nil, headerFields: nil) else {
+                fail("Failed to create HTTPURLResponse")
+                return
+            }
+            let successResponse = Response(statusCode: 200, data: Data("cool body".utf8), response: successHTTPResponse)
+            let errorResponse = Response(statusCode: 500, data: Data("Internal error".utf8), response: errorHTTPResponse)
+            let validationResponseError = AFError.responseValidationFailed(reason: .unacceptableStatusCode(code: 500))
+
+            let pluginWithErrorBodyOnly: NetworkLoggerPlugin = {
+                let plugin = NetworkLoggerPlugin()
+                plugin.configuration.output = customLoggerOutput
+                plugin.configuration.logOptions = [.errorResponseBody]
+                return plugin
+            }()
+
+            pluginWithErrorBodyOnly.didReceive(.success(successResponse), target: GitHub.zen)
+            expect(log).to(contain("Response:"))
+            expect(log).toNot(contain("Response Body:"))
+            expect(log).toNot(contain("cool body"))
+
+            log = ""
+            pluginWithErrorBodyOnly.didReceive(.failure(.underlying(validationResponseError, errorResponse)), target: GitHub.zen)
+            expect(log).to(contain("Response:"))
+            expect(log).to(contain("Response Body: Internal error"))
+        }
     }
 }
 
