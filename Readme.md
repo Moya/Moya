@@ -294,7 +294,7 @@ responses.
 
 ### Combine
 
-`Combine` extension provides `requestPublisher(:callbackQueue:)` and
+[`Combine` extension](https://github.com/Moya/Moya/blob/master/docs/Combine.md) provides `requestPublisher(:callbackQueue:)` and
 `requestWithProgressPublisher(:callbackQueue)` returning 
 `AnyPublisher<Response, MoyaError>` and `AnyPublisher<ProgressResponse, MoyaError>`
 respectively.
